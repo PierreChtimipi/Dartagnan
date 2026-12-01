@@ -7,7 +7,7 @@ Séance d'essais sur le PC avec les trois caméras : chaque fléchette est photo
 - caméras sur l'arceau au droit du 20, du 16 et du 15, hub USB branché sur le PC ;
 - cible fixée, entièrement visible par les trois caméras ;
 - éclairage constant pendant la séance : bandeau LED allumé s'il est installé, pas de lumière qui change en cours de route (fenêtre, plafonnier) ;
-- caméras et cible immobiles pendant une séance : la calibration est faite une fois, au lancement de l'outil. Si l'une bouge, quitter et relancer.
+- caméras et cible immobiles pendant une volée : la calibration est faite au lancement de l'outil, puis recalée sur la cible vide à chaque nouvelle volée (quelques secondes, `Calibration en cours…`).
 
 ## Préparation du PC
 
@@ -63,7 +63,7 @@ Le panneau de droite affiche `Mouvement` : part de la cible qui change d'une ima
 |---|---|---|
 | Fléchette lancée ou plantée | sortir la main du champ, attendre | `Mouvement…`, puis photo : impact numéroté sur la cible du centre, droite de chaque caméra, zone détectée à droite |
 | Fléchette suivante | seulement après l'affichage de la précédente | |
-| Trois fléchettes photographiées | taper les zones réelles dans l'ordre (`20 T19 D5`, `25`, `Bull`, `Out`), retirer les fléchettes, sortir du champ, Entrée | impacts en vert si la zone tapée correspond, en rouge sinon ; Entrée ouvre la volée suivante sur une nouvelle photo de la cible vide, ou affiche `Cible pas vide (caméras …)` si deux caméras ou plus voient encore une fléchette ou une ombre |
+| Trois fléchettes photographiées | taper les zones réelles dans l'ordre (`20 T19 D5`, `25`, `Bull`, `Out`), retirer les fléchettes, sortir du champ, Entrée | impacts en vert si la zone tapée correspond, en rouge sinon ; Entrée recale la calibration et ouvre la volée suivante sur une nouvelle photo de la cible vide ; si deux caméras ou plus voient une différence avec la photo vide (fléchette restée, ombre, cible un peu déplacée), elle affiche d'abord `Cible pas vide ?` : vérifier, puis Entrée de nouveau |
 | Photo sans changement de la taille d'une fléchette dans aucune caméra | rien | `Photo ignorée`, la fléchette suivante reste attendue |
 | Photo d'autre chose qu'une nouvelle fléchette (main, ombre, fléchette tombée) | Suppr | photo et fléchette supprimées |
 | Fléchette hors de la cible, sans photo | ne pas taper sa zone | |
@@ -117,6 +117,6 @@ Les volées restent dans `data/captures/`, hors de git (environ 1,7 Mo par volé
 | `Mouvement…` affiché en permanence | mouvement au repos au-dessus de 0,05 % | noter la valeur au repos |
 | Fléchette plantée, aucune photo | mouvement à l'arrivée sous 0,2 % | noter la valeur la plus haute vue à l'arrivée |
 | Fausses alertes fréquentes | exposition automatique quand quelqu'un approche, ombres | Suppr, noter les circonstances |
-| `Cible pas vide` alors que la cible est vide et personne autour | photo vide de la volée prise avec une fléchette ou une ombre (calibration comprise) | Échap, relancer l'outil |
+| `Cible pas vide ?` alors que la cible est vide et personne autour | cible déplacée en retirant les fléchettes, ou photo vide de la volée prise avec une ombre | Entrée de nouveau ; fixer la cible |
 | Vue figée ou débit bas | bande passante USB | autre port du PC |
 | `Zone invalide` ou `N zones attendues` | saisie | Retour arrière, une zone par photo |

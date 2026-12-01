@@ -15,8 +15,9 @@ dans l'ordre (20 T19 D5, 25, Bull, Out), retirer les fléchettes, Entrée : la v
 enregistrée et la suivante commence sur la cible vide.
 
 Une photo où aucune caméra ne voit de nouvelle fléchette (passage, ombre) est ignorée.
-Entrée est refusée tant que deux caméras ou plus voient une différence avec la photo
-vide de la volée (fléchettes restées, ombre d'une personne).
+Si deux caméras ou plus voient une différence avec la photo vide de la volée
+(fléchettes restées, ombre, cible un peu déplacée), Entrée avertit ; une deuxième Entrée
+passe outre. Chaque nouvelle volée recale la calibration sur la cible vide.
 
 Touches : Entrée volée suivante, Suppr annule la dernière fléchette (fausse alerte),
 Retour arrière corrige la saisie, Échap quitte.
@@ -248,10 +249,15 @@ class Recorder:
         if any(f is None for f in frames):
             self.say("Une caméra ne donne pas d'image : vérifier le branchement.")
             return
-        homographies, self.errors = [], []
+        homographies, errors = [], []
         for i, (camera, frame, top) in enumerate(zip(self.cameras, frames, self.tops)):
             labels = color_labels(frame)
-            result = detect(labels, top=top)
+            # Volée suivante : recalage depuis la calibration en cours (cible ou arceau
+            # déplacés en retirant les fléchettes), gardée telle quelle s'il échoue
+            previous = self.homographies[i] if self.homographies else None
+            result = detect(labels, previous, top)
+            if result is None and previous is not None:
+                result = (previous, self.errors[i], 0)
             points = (
                 None
                 if result
@@ -274,8 +280,8 @@ class Recorder:
                 )
                 return
             homographies.append(result[0])
-            self.errors.append(result[1])
-        self.homographies = homographies
+            errors.append(result[1])
+        self.homographies, self.errors = homographies, errors
         self.masks = [board_mask(h, f.shape) for h, f in zip(homographies, frames)]
         self.small_masks = [cv2.resize(m, None, fx=SMALL, fy=SMALL) for m in self.masks]
         self.grids = [
@@ -305,6 +311,7 @@ class Recorder:
         self.empty = frames
         self.shots = []
         self.typed = ""
+        self.warned = False
         self.previous = [small_gray(f) for f in frames]
         self.trigger.reset()
         print(f"Nouvelle volée : {self.folder}")
@@ -368,19 +375,21 @@ class Recorder:
             return
         frames = [c.frame for c in self.cameras]
         # Comparée à la photo vide de la volée : une caméra seule peut voir un reflet ;
-        # deux ou plus, des fléchettes restées ou l'ombre d'une personne
+        # deux ou plus, des fléchettes restées, une ombre ou la cible un peu déplacée.
+        # Ce dernier cas ne se distingue pas : une deuxième Entrée passe outre.
         left = [
             i + 1
             for i, (e, f, m) in enumerate(zip(self.empty, frames, self.masks))
             if dart_line(e, f, m) is not None
         ]
-        if len(left) >= 2:
+        if len(left) >= 2 and not self.warned:
+            self.warned = True
             self.say(
-                f"Cible pas vide (caméras {', '.join(map(str, left))}) : "
-                "retirer les fléchettes, s'écarter, Entrée."
+                f"Cible pas vide ? (caméras {', '.join(map(str, left))}) Retirer les "
+                "fléchettes, s'écarter, Entrée. Si elle est vide : Entrée."
             )
         elif self.save_zones():
-            self.open_volley(frames)
+            self.calibrating = True  # recalibration puis volée suivante, dans update
 
     def close(self) -> None:
         """Volée vide supprimée, zones de la dernière volée enregistrées si valides."""
@@ -404,7 +413,7 @@ class Recorder:
             elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 if self.homographies is None:
                     self.calibrating = True
-                else:
+                elif not self.calibrating:
                     self.next_volley()
             elif event.key == pygame.K_DELETE:
                 self.undo()

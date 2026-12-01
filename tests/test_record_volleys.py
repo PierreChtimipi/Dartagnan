@@ -54,14 +54,18 @@ class FakeCamera:
         self.frame, self.count, self.source = frame, 0, "1"
 
 
-def test_photo_sans_flechette_ignoree_et_cible_pas_vide_refusee(tmp_path, monkeypatch):
+def test_photo_sans_flechette_ignoree_et_cible_pas_vide_signalee(tmp_path, monkeypatch):
     monkeypatch.setattr(record_volleys, "board_surface", lambda: None)  # sans police
+    monkeypatch.setattr(record_volleys, "detect", lambda *args: None)  # recalage raté
+    monkeypatch.setattr(record_volleys.pygame.event, "pump", lambda: None)
     empty = np.full((360, 640, 3), 200, np.uint8)
     dart = empty.copy()
-    cv2.line(dart, (300, 100), (340, 250), (0, 0, 0), 6)
+    # dans le masque recalculé à la recalibration : disque de 225 px autour de (0, 0)
+    cv2.line(dart, (60, 40), (120, 160), (0, 0, 0), 6)
     cameras = [FakeCamera(empty) for _ in range(3)]
     recorder = Recorder(cameras, [0.0] * 3, tmp_path)
     recorder.homographies = [np.eye(3)] * 3
+    recorder.errors = [0.5] * 3
     recorder.masks = [np.ones(empty.shape[:2], np.uint8)] * 3
     recorder.open_volley([empty] * 3)
     first = recorder.folder
@@ -76,10 +80,22 @@ def test_photo_sans_flechette_ignoree_et_cible_pas_vide_refusee(tmp_path, monkey
     for camera in cameras:
         camera.frame = dart  # fléchette pas retirée
     recorder.next_volley()
-    assert recorder.folder == first
+    assert not recorder.calibrating
     assert not (first / "points.txt").exists()
     for camera in cameras:
         camera.frame = empty
     recorder.next_volley()
-    assert recorder.folder != first
+    assert recorder.calibrating
     assert (first / "points.txt").read_text(encoding="utf-8") == "20\n"
+    recorder.calibrate()  # recalage raté : calibration en cours gardée
+    assert recorder.folder != first
+    assert recorder.errors == [0.5] * 3
+
+    recorder.capture([dart] * 3)
+    recorder.typed = "5"
+    for camera in cameras:
+        camera.frame = dart  # cible déplacée, vue comme une fléchette restée
+    recorder.next_volley()
+    assert not recorder.calibrating
+    recorder.next_volley()  # deuxième Entrée : passe outre
+    assert recorder.calibrating
